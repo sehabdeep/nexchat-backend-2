@@ -1,6 +1,6 @@
 import com.sun.net.httpserver.*;
 import java.io.*;
-import java.net.InetSocketAddress;
+import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 
@@ -17,6 +17,55 @@ public class Main {
         
         server.createContext("/health", exchange -> {
             send(exchange, "{\"status\":\"ok\"}");
+        });
+
+        // ===== NAYA - ASLI GOOGLE LOGIN (RENDER WALA) =====
+        server.createContext("/auth/google", exchange -> {
+            addCors(exchange);
+            if (exchange.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
+                send(exchange, "");
+                return;
+            }
+            try {
+                String body = readBody(exchange);
+                System.out.println("Google Login Aaya: " + body);
+
+                // Body se idToken nikalna - {"idToken":"..."}
+                String idToken = body.split("\"idToken\":\"")[1].split("\"")[0];
+
+                // 1. Google se pucho - Ye Token asli hai?
+                String googleUrl = "https://oauth2.googleapis.com/tokeninfo?id_token=" + URLEncoder.encode(idToken, "UTF-8");
+                HttpURLConnection conn = (HttpURLConnection) new URL(googleUrl).openConnection();
+                conn.setRequestMethod("GET");
+                
+                String googleRes = new String(conn.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                System.out.println("Google ne bola: " + googleRes);
+
+                // 2. Agar Google ne email diya, matlab banda Asli hai
+                if (googleRes.contains("\"email\"")) {
+                    // Email nikal lo
+                    String email = googleRes.split("\"email\": \"")[1].split("\"")[0];
+                    String name = "Google User";
+                    if (googleRes.contains("\"name\":")) {
+                        try { name = googleRes.split("\"name\": \"")[1].split("\"")[0]; } catch(Exception e){}
+                    }
+                    String photo = "";
+                    if (googleRes.contains("\"picture\":")) {
+                        try { photo = googleRes.split("\"picture\": \"")[1].split("\"")[0]; } catch(Exception e){}
+                    }
+
+                    // 3. Apna NexChat Token banao - Simple wala
+                    String myToken = "nexchat_" + System.currentTimeMillis() + "_" + email;
+
+                    String resJson = "{\"success\":true, \"token\":\"" + myToken + "\", \"user\":{\"name\":\"" + name + "\", \"email\":\"" + email + "\", \"photo\":\"" + photo + "\"}}";
+                    send(exchange, resJson);
+                } else {
+                    send(exchange, "{\"success\":false, \"message\":\"Google Token Galat Hai\"}");
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+                send(exchange, "{\"success\":false, \"message\":\"Error: " + e.getMessage() + "\"}");
+            }
         });
 
         server.createContext("/api/login", exchange -> {
@@ -70,4 +119,4 @@ public class Main {
         ex.getResponseBody().write(bytes);
         ex.close();
     }
-}
+                                    }
